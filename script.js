@@ -1,170 +1,64 @@
-// =========================================================
-// AC SERVICE POINT — SITE SCRIPTS (Vanilla JS, no framework)
-// =========================================================
+// AC SERVICE POINT — site scripts
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
 
-document.addEventListener('DOMContentLoaded', function () {
-  var yearEl = document.getElementById('year');
-  if (yearEl) yearEl.textContent = new Date().getFullYear();
+  // Mobile menu
+  var toggle = $('menuToggle'), nav = $('siteNav');
+  if (toggle) toggle.addEventListener('click', function () {
+    var open = nav.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', open);
+  });
 
-  initStickyNav();
-  initBackToTop();
-  initHeroSlider();
+  // Services dropdown
+  var drop = $('serviceDropdown'), dropBtn = $('dropBtn');
+  function setDrop(open) { drop.classList.toggle('open', open); dropBtn.setAttribute('aria-expanded', open); }
+  if (dropBtn) {
+    dropBtn.addEventListener('click', function () { setDrop(!drop.classList.contains('open')); });
+    document.addEventListener('click', function (e) { if (!drop.contains(e.target)) setDrop(false); });
+  }
 
-  // Close dropdown / mobile menu on outside click
+  // Booking popup
+  var modal = $('enquiryModal');
+  function closeModal() { modal.classList.remove('open'); document.body.classList.remove('no-scroll'); }
   document.addEventListener('click', function (e) {
-    var dropdown = document.getElementById('serviceDropdown');
-    if (dropdown && !dropdown.contains(e.target)) {
-      dropdown.classList.remove('open');
+    var opener = e.target.closest('[data-book]');
+    if (opener && modal) {
+      e.preventDefault();
+      var wanted = opener.getAttribute('data-book');
+      if (wanted) modal.querySelector('select').value = wanted;
+      modal.classList.add('open');
+      document.body.classList.add('no-scroll');
+      modal.querySelector('input[name="name"]').focus();
+    } else if (modal && (e.target === modal || e.target.closest('[data-close]'))) {
+      closeModal();
     }
   });
-});
-
-/* ---------- Sticky navbar on scroll ---------- */
-function initStickyNav() {
-  var navbar = document.getElementById('navbar');
-  if (!navbar) return;
-  window.addEventListener('scroll', function () {
-    if (window.scrollY > 10) {
-      navbar.classList.add('is-sticky');
-    } else {
-      navbar.classList.remove('is-sticky');
-    }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && modal) closeModal();
   });
-}
 
-/* ---------- Desktop service dropdown ---------- */
-function toggleDropdown() {
-  var dropdown = document.getElementById('serviceDropdown');
-  if (dropdown) dropdown.classList.toggle('open');
-}
-
-/* ---------- Mobile menu ---------- */
-function toggleMobileMenu() {
-  var menu = document.getElementById('mobileMenu');
-  var iconOpen = document.getElementById('menuIconOpen');
-  var iconClose = document.getElementById('menuIconClose');
-  if (!menu) return;
-  var isOpen = menu.classList.toggle('open');
-  if (iconOpen && iconClose) {
-    iconOpen.style.display = isOpen ? 'none' : 'block';
-    iconClose.style.display = isOpen ? 'block' : 'none';
-  }
-}
-
-function toggleMobileDropdown() {
-  var submenu = document.getElementById('mobileSubmenu');
-  if (submenu) submenu.classList.toggle('open');
-}
-
-/* ---------- Back to top button ---------- */
-function initBackToTop() {
-  var btn = document.getElementById('backToTop');
-  if (!btn) return;
-  window.addEventListener('scroll', function () {
-    if (window.scrollY > 300) {
-      btn.classList.add('show');
-    } else {
-      btn.classList.remove('show');
-    }
+  // Booking forms (Web3Forms) -> thank-you.html
+  document.querySelectorAll('form[data-lead]').forEach(function (form) {
+    var btn = form.querySelector('button[type="submit"]');
+    var label = btn.innerHTML;
+    function reset() { btn.innerHTML = label; btn.disabled = false; }
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      btn.textContent = 'Sending...';
+      btn.disabled = true;
+      fetch('https://api.web3forms.com/submit', { method: 'POST', body: new FormData(form) })
+        .then(function (res) {
+          return res.json().then(function (data) {
+            if (res.ok) { window.location.href = 'thank-you.html'; return; }
+            alert('Error: ' + data.message);
+            reset();
+          });
+        })
+        .catch(function () {
+          alert('Something went wrong. Please try again.');
+          reset();
+        });
+    });
+    window.addEventListener('pageshow', reset);
   });
-}
-
-function scrollToTop() {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-/* ---------- Hero slider (Home page only) ---------- */
-var heroSlideIndex = 0;
-var heroSlideTimer = null;
-
-function initHeroSlider() {
-  var slider = document.getElementById('heroSlider');
-  if (!slider) return;
-  var slides = slider.querySelectorAll('.hero-slide');
-  if (!slides.length) return;
-
-  heroSlideTimer = setInterval(function () {
-    heroSlideIndex = (heroSlideIndex + 1) % slides.length;
-    updateHeroSlide();
-  }, 5000);
-}
-
-function updateHeroSlide() {
-  var slider = document.getElementById('heroSlider');
-  if (!slider) return;
-  var slides = slider.querySelectorAll('.hero-slide');
-  var dots = document.querySelectorAll('#sliderDots button');
-  slides.forEach(function (slide, idx) {
-    slide.classList.toggle('active', idx === heroSlideIndex);
-  });
-  dots.forEach(function (dot, idx) {
-    dot.classList.toggle('active', idx === heroSlideIndex);
-  });
-}
-
-function goToSlide(idx) {
-  heroSlideIndex = idx;
-  updateHeroSlide();
-  if (heroSlideTimer) clearInterval(heroSlideTimer);
-  var slider = document.getElementById('heroSlider');
-  if (slider) {
-    var slides = slider.querySelectorAll('.hero-slide');
-    heroSlideTimer = setInterval(function () {
-      heroSlideIndex = (heroSlideIndex + 1) % slides.length;
-      updateHeroSlide();
-    }, 5000);
-  }
-}
-
-/* ---------- Enquiry modal ---------- */
-function openEnquiryModal() {
-  var modal = document.getElementById('enquiryModal');
-  var form = document.getElementById('enquiryForm');
-  var success = document.getElementById('enquirySuccess');
-  if (form) form.style.display = 'block';
-  if (success) success.classList.remove('show');
-  if (modal) modal.classList.add('open');
-}
-
-function closeEnquiryModal() {
-  var modal = document.getElementById('enquiryModal');
-  if (modal) modal.classList.remove('open');
-}
-
-function closeEnquiryModalOverlay(e) {
-  if (e.target && e.target.id === 'enquiryModal') {
-    closeEnquiryModal();
-  }
-}
-
-function submitEnquiry(e) {
-  e.preventDefault();
-  var form = document.getElementById('enquiryForm');
-  var success = document.getElementById('enquirySuccess');
-  if (form) form.style.display = 'none';
-  if (success) success.classList.add('show');
-  setTimeout(function () {
-    closeEnquiryModal();
-    if (form) {
-      form.reset();
-      form.style.display = 'block';
-    }
-    if (success) success.classList.remove('show');
-  }, 2000);
-}
-
-/* ---------- Contact page form ---------- */
-function submitContactForm(e) {
-  e.preventDefault();
-  var form = document.getElementById('contactForm');
-  var success = document.getElementById('contactSuccess');
-  if (form) form.style.display = 'none';
-  if (success) success.classList.add('show');
-  setTimeout(function () {
-    if (success) success.classList.remove('show');
-    if (form) {
-      form.reset();
-      form.style.display = 'block';
-    }
-  }, 3000);
-}
+})();
